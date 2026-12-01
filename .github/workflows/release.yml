@@ -2,19 +2,127 @@ name: Release
 
 on:
   push:
+    branches:
+      - master
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      bump:
+        description: Version bump type
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+          - custom
+      version:
+        description: Custom version X.Y.Z (when bump = custom)
+        type: string
+        required: false
 
 permissions:
   contents: write
 
 jobs:
+  bump:
+    name: Bump version & tag
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.calc.outputs.version }}
+      tag: ${{ steps.calc.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Calculate and apply next version
+        id: calc
+        env:
+          BUMP: ${{ inputs.bump }}
+          CUSTOM_VERSION: ${{ inputs.version }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
+
+          bump = os.environ["BUMP"]
+          custom = os.environ.get("CUSTOM_VERSION", "").strip().lstrip("v")
+
+          with open("package.json", "r", encoding="utf-8") as f:
+              pkg = json.load(f)
+          cur = pkg["version"]
+
+          if bump == "custom":
+              if not re.fullmatch(r"\d+\.\d+\.\d+", custom):
+                  sys.exit(f"Invalid custom version '{custom}': expected X.Y.Z")
+              nxt = custom
+          else:
+              major, minor, patch = map(int, cur.split("."))
+              if bump == "major":
+                  nxt = f"{major + 1}.0.0"
+              elif bump == "minor":
+                  nxt = f"{major}.{minor + 1}.0"
+              else:
+                  nxt = f"{major}.{minor}.{patch + 1}"
+
+          tag = f"v{nxt}"
+          if subprocess.run(["git", "rev-parse", "-q", "--verify", f"refs/tags/{tag}"], capture_output=True).returncode == 0:
+              sys.exit(f"Tag {tag} already exists")
+
+          for path in ("package.json", "public/manifest.json"):
+              with open(path, "r", encoding="utf-8") as f:
+                  text = f.read()
+              updated, count = re.subn(r'("version"\s*:\s*")[^"]+(")', rf'\g<1>{nxt}\g<2>', text, count=1)
+              if count != 1:
+                  sys.exit(f"Could not update version in {path}")
+              with open(path, "w", encoding="utf-8") as f:
+                  f.write(updated)
+
+          with open("rust/Cargo.toml", "r", encoding="utf-8") as f:
+              cargo = f.read()
+          cargo_updated, count = re.subn(
+              r'(\[workspace\.package\]\s*\nversion\s*=\s*")[^"]+(")',
+              rf'\g<1>{nxt}\g<2>',
+              cargo,
+              count=1,
+          )
+          if count != 1:
+              sys.exit("Could not update version in rust/Cargo.toml")
+          with open("rust/Cargo.toml", "w", encoding="utf-8") as f:
+              f.write(cargo_updated)
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"version={nxt}\n")
+              out.write(f"tag={tag}\n")
+          print(f"Bumped {cur} -> {nxt} ({tag})")
+          PY
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Sync rust/Cargo.lock
+        working-directory: rust
+        run: cargo update -w
+
+      - name: Commit, tag and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json public/manifest.json rust/Cargo.toml rust/Cargo.lock
+          git commit -m "chore: release ${{ steps.calc.outputs.tag }} [skip ci]"
+          git tag "${{ steps.calc.outputs.tag }}"
+          git push origin "HEAD:${{ github.ref_name }}" "${{ steps.calc.outputs.tag }}"
+
   extension:
     name: Extension (dist)
+    needs: [bump]
+    if: ${{ !cancelled() && (needs.bump.result == 'success' || needs.bump.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.bump.outputs.tag || github.sha }}
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -35,6 +143,8 @@ jobs:
 
   cli:
     name: CLI (${{ matrix.name }})
+    needs: [bump]
+    if: ${{ !cancelled() && (needs.bump.result == 'success' || needs.bump.result == 'skipped') }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -71,6 +181,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.bump.outputs.tag || github.sha }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -91,7 +203,9 @@ jobs:
         env:
           RUSTFLAGS: ${{ matrix.rustflags }}
         run: |
-          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          if [ -n "${{ needs.bump.outputs.version }}" ]; then
+            export BRS_VERSION="${{ needs.bump.outputs.version }}"
+          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             export BRS_VERSION="${GITHUB_REF_NAME#v}"
           fi
           cargo build --release --locked -p brs --target "${{ matrix.target }}"
@@ -113,8 +227,8 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [extension, cli]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [bump, extension, cli]
+    if: ${{ !cancelled() && needs.extension.result == 'success' && needs.cli.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -127,5 +241,6 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ needs.bump.outputs.tag || github.ref_name }}
           files: release-files/*
           generate_release_notes: true
