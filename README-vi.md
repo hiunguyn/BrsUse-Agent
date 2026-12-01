@@ -89,11 +89,12 @@ Tải trực tiếp từ [GitHub Releases](https://github.com/hiunguyn/BrsUse-Ag
   ```
 - **Windows (PowerShell):**
   ```powershell
-  $dir = "$env:LOCALAPPDATA\brs\bin"
+  $dir = "$env:USERPROFILE\.local\bin"
   New-Item -ItemType Directory -Force -Path $dir | Out-Null
   Invoke-WebRequest "https://github.com/hiunguyn/BrsUse-Agent/releases/latest/download/brs-windows-x64.zip" -OutFile "$env:TEMP\brs.zip"
   Expand-Archive "$env:TEMP\brs.zip" -DestinationPath $dir -Force
   Remove-Item "$env:TEMP\brs.zip"
+  if (($env:Path -split ';') -notcontains $dir) { $env:Path = "$dir;$env:Path" }
   & "$dir\brs.exe" install
   ```
 

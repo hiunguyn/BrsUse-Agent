@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $Repo = "hiunguyn/BrsUse-Agent"
-$BinDir = if ($env:BRS_BIN_DIR) { $env:BRS_BIN_DIR } else { Join-Path $env:LOCALAPPDATA "brs\bin" }
+$BinDir = if ($env:BRS_BIN_DIR) { $env:BRS_BIN_DIR } else { Join-Path $env:USERPROFILE ".local\bin" }
 
 if (-not [Environment]::Is64BitOperatingSystem) {
   throw "brs: 64-bit Windows is required"
@@ -47,6 +47,9 @@ try {
   Expand-Archive -Path $ZipPath -DestinationPath $ExtractDir -Force
   New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
   $Target = Join-Path $BinDir "brs.exe"
+  if (Test-Path $Target) {
+    Rename-Item -Path $Target -NewName ("brs.exe.old-" + [System.Guid]::NewGuid().ToString("N").Substring(0, 8)) -ErrorAction SilentlyContinue
+  }
   Move-Item -Path (Join-Path $ExtractDir "brs.exe") -Destination $Target -Force
   Write-Host "Installed brs to $Target"
 } finally {
@@ -54,6 +57,12 @@ try {
 }
 
 & "$BinDir\brs.exe" install @args
-if ($LASTEXITCODE -ne 0) {
-  exit $LASTEXITCODE
+$ExitCode = $LASTEXITCODE
+
+if (($env:Path -split ';') -notcontains $BinDir) {
+  $env:Path = "$BinDir;$env:Path"
+}
+
+if ($ExitCode -ne 0) {
+  exit $ExitCode
 }

@@ -67,8 +67,19 @@ mv -f "$tmp/brs" "$BIN_DIR/brs"
 chmod +x "$BIN_DIR/brs"
 echo "Installed brs to $BIN_DIR/brs"
 
+status=0
 if [ -t 1 ] && [ ! -t 0 ] && [ -r /dev/tty ]; then
-  exec "$BIN_DIR/brs" install "$@" </dev/tty
+  "$BIN_DIR/brs" install "$@" </dev/tty || status=$?
 else
-  exec "$BIN_DIR/brs" install "$@"
+  "$BIN_DIR/brs" install "$@" || status=$?
 fi
+
+case ":$PATH:" in
+  *":$BIN_DIR:"*) ;;
+  *)
+    echo "To use \`brs\` in this terminal right now, run:"
+    echo "  export PATH=\"$BIN_DIR:\$PATH\""
+    ;;
+esac
+
+exit "$status"
