@@ -6,6 +6,9 @@ on:
       - master
     tags:
       - "v*"
+  pull_request:
+    branches:
+      - master
   workflow_dispatch:
     inputs:
       bump:
@@ -24,15 +27,13 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write
 
 jobs:
   bump:
-    name: Bump version & tag
+    name: Open release PR
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.calc.outputs.version }}
-      tag: ${{ steps.calc.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -96,6 +97,7 @@ jobs:
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"version={nxt}\n")
               out.write(f"tag={tag}\n")
+              out.write(f"branch=release/{tag}\n")
           print(f"Bumped {cur} -> {nxt} ({tag})")
           PY
 
@@ -105,24 +107,32 @@ jobs:
         working-directory: rust
         run: cargo update -w
 
-      - name: Commit, tag and push
+      - name: Push release branch & open PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.calc.outputs.tag }}
+          BRANCH: ${{ steps.calc.outputs.branch }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
           git add package.json public/manifest.json rust/Cargo.toml rust/Cargo.lock
-          git commit -m "chore: release ${{ steps.calc.outputs.tag }} [skip ci]"
-          git tag "${{ steps.calc.outputs.tag }}"
-          git push origin "HEAD:${{ github.ref_name }}" "${{ steps.calc.outputs.tag }}"
+          git commit -m "chore: release $TAG"
+          git push -f origin "$BRANCH"
+          if ! gh pr view "$BRANCH" >/dev/null 2>&1; then
+            gh pr create \
+              --base "${{ github.ref_name }}" \
+              --head "$BRANCH" \
+              --title "chore: release $TAG" \
+              --body "Bump version to $TAG. Merging this PR into ${{ github.ref_name }} will test, build, tag, and publish GitHub Release $TAG."
+          fi
 
   extension:
     name: Extension (dist)
-    needs: [bump]
-    if: ${{ !cancelled() && (needs.bump.result == 'success' || needs.bump.result == 'skipped') }}
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.bump.outputs.tag || github.sha }}
 
       - uses: oven-sh/setup-bun@v2
         with:
@@ -143,8 +153,7 @@ jobs:
 
   cli:
     name: CLI (${{ matrix.name }})
-    needs: [bump]
-    if: ${{ !cancelled() && (needs.bump.result == 'success' || needs.bump.result == 'skipped') }}
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -181,8 +190,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ needs.bump.outputs.tag || github.sha }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -203,9 +210,7 @@ jobs:
         env:
           RUSTFLAGS: ${{ matrix.rustflags }}
         run: |
-          if [ -n "${{ needs.bump.outputs.version }}" ]; then
-            export BRS_VERSION="${{ needs.bump.outputs.version }}"
-          elif [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
             export BRS_VERSION="${GITHUB_REF_NAME#v}"
           fi
           cargo build --release --locked -p brs --target "${{ matrix.target }}"
@@ -227,20 +232,46 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [bump, extension, cli]
-    if: ${{ !cancelled() && needs.extension.result == 'success' && needs.cli.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
+    needs: [extension, cli]
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Check if release exists
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            VER=$(python3 -c 'import json; print(json.load(open("package.json"))["version"])')
+            TAG="v${VER}"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Release $TAG already exists; skipping."
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Will publish release $TAG."
+          fi
+
       - uses: actions/download-artifact@v4
+        if: steps.meta.outputs.exists == 'false'
         with:
           path: release-files
           merge-multiple: true
 
       - name: Generate SHA256SUMS
+        if: steps.meta.outputs.exists == 'false'
         run: (cd release-files && sha256sum * > SHA256SUMS.txt)
 
       - uses: softprops/action-gh-release@v2
+        if: steps.meta.outputs.exists == 'false'
         with:
-          tag_name: ${{ needs.bump.outputs.tag || github.ref_name }}
+          tag_name: ${{ steps.meta.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           files: release-files/*
           generate_release_notes: true
