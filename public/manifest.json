@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "BrsUse Agent",
+  "description": "Lets your coding agent use your real browser: open and drive tabs, take screenshots, and hand logins back to you.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "125",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAvuIXOYYHSXo+zWq9TPFs1tfxdqR+REQpp4ltlFbztscvLnIhy+9q/JtDLeJm1HSX/JqHwJ5cv9b0rTEpwTUPNhcYslmjxq6+RF5hxR0H5t+yJ6T6argemrgTkxz+rWY/wkB39huwCX0rYVFzVVpd9b4Ep+3BMITNakqptMbAo1BM7U/YPUPnLRsYJZksBotEUbzUUVSWIbR0mFmWxAfE35x/gENZZw0GIRg9JjD1y6uewFbGO8bkoCzISlvXzT+liNTyy8FBgVrLzrf1pV19h8U/6VcXDLdWBanSSMwie/+C18HNQ5rGT+nWMK5SGn5o5Z0PPr1lUXie/uRphJjkiQIDAQAB",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "BrsUse Agent · Click to let agents use this tab",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "options_ui": {
+    "page": "settings.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "debugger",
+    "tabs",
+    "tabGroups",
+    "storage",
+    "alarms",
+    "webNavigation",
+    "scripting",
+    "notifications"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ]
+}

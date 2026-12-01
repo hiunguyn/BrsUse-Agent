@@ -1,0 +1,131 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  extension:
+    name: Extension (dist)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+
+      - run: bun install --frozen-lockfile
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build
+
+      - name: Package extension zip
+        run: (cd dist && zip -r ../brs-extension.zip .)
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: brs-extension
+          path: brs-extension.zip
+
+  cli:
+    name: CLI (${{ matrix.name }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux-x64
+            os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            bin: brs
+            archive: brs-linux-x64.tar.gz
+            test: true
+            rustflags: ""
+          - name: windows-x64
+            os: windows-latest
+            target: x86_64-pc-windows-msvc
+            bin: brs.exe
+            archive: brs-windows-x64.zip
+            test: true
+            rustflags: "-C target-feature=+crt-static"
+          - name: macos-arm64
+            os: macos-latest
+            target: aarch64-apple-darwin
+            bin: brs
+            archive: brs-macos-arm64.tar.gz
+            test: true
+            rustflags: ""
+          - name: macos-x64
+            os: macos-latest
+            target: x86_64-apple-darwin
+            bin: brs
+            archive: brs-macos-x64.tar.gz
+            test: false
+            rustflags: ""
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+
+      - name: Test workspace
+        if: matrix.test
+        working-directory: rust
+        run: cargo test --workspace --locked
+
+      - name: Build release binary
+        shell: bash
+        working-directory: rust
+        env:
+          RUSTFLAGS: ${{ matrix.rustflags }}
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            export BRS_VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          cargo build --release --locked -p brs --target "${{ matrix.target }}"
+
+      - name: Package Unix archive
+        if: matrix.os != 'windows-latest'
+        shell: bash
+        run: tar -czf "${{ matrix.archive }}" -C "rust/target/${{ matrix.target }}/release" "${{ matrix.bin }}"
+
+      - name: Package Windows zip
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: Compress-Archive -Path "rust/target/${{ matrix.target }}/release/${{ matrix.bin }}" -DestinationPath "${{ matrix.archive }}" -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: ${{ matrix.archive }}
+
+  release:
+    name: Publish GitHub Release
+    needs: [extension, cli]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: release-files
+          merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        run: (cd release-files && sha256sum * > SHA256SUMS.txt)
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: release-files/*
+          generate_release_notes: true

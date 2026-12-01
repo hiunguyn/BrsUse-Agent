@@ -1,0 +1,45 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+target/
+rust/target-deploy/
+*.tsbuildinfo
+*.log
+
+# Archives & extension packages
+*.zip
+*.tar.gz
+*.tgz
+*.crx
+*.pem
+
+# IDEs & editors
+.vscode/
+.idea/
+.zed/
+*.swp
+*.swo
+*~
+
+# AI agents & local MCP configs
+.agents/
+.claude/
+.codex/
+.cursor/
+.opencode/
+.gemini/
+.windsurf/
+.roo/
+.cline/
+.kiro/
+.factory/
+.copilot/
+/.mcp.json
+/CLAUDE.md
+/AGENTS.md
+
+# Environment & OS
+.env
+.env.*
+.DS_Store
+Thumbs.db
