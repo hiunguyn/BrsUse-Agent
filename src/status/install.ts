@@ -1,7 +1,7 @@
-// The one-line brs installers (served at brs-use.dev/brs/install and install.ps1). This browser's own computer
-// gets the lines for its system; another computer's relay is usually a Mac or Linux box, so it gets the shell ones.
-const SHELL = "curl -fsSL https://brs-use.dev/brs/install | bash"
-const POWERSHELL = "irm https://brs-use.dev/brs/install.ps1 | iex"
+// The one-line brs installers in hiunguyn/BrsUse-Agent. This browser's own computer gets the lines for its
+// system; another computer's relay is usually a Mac or Linux box, so it gets the shell ones.
+const SHELL = "curl -fsSL https://raw.githubusercontent.com/hiunguyn/BrsUse-Agent/master/install.sh | bash"
+const POWERSHELL = "irm https://raw.githubusercontent.com/hiunguyn/BrsUse-Agent/master/install.ps1 | iex"
 
 const windows = typeof navigator !== "undefined" && /Windows/i.test(navigator.userAgent)
 

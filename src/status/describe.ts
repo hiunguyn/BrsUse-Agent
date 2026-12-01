@@ -44,19 +44,16 @@ export function describeStatus(state: AgentRelayState, unpacked: boolean) {
     return "brs in another browser or profile is connected. Close it there (or quit that browser), then click Reconnect."
   if (state.status === "incompatible" && state.skew === "update-cli")
     return `This extension is newer than the brs CLI on this computer. Update the CLI: run \`${installCommand}\`, then click Reconnect.`
-  if (state.status === "incompatible" && state.skew === "update-extension")
-    return state.unpacked || unpacked
-      ? unpackedReloadAdvice
-      : "This extension is older than the brs CLI on this computer. Chrome updates it within a few hours; to update now, open chrome://extensions, turn on Developer mode and click Update."
-  if (state.status === "incompatible") return "This extension and the installed CLI don't match. Run the install command again, then click Reconnect."
+  if (state.status === "incompatible" && state.skew === "update-extension") return unpackedReloadAdvice
+  if (state.status === "incompatible") return "This extension and the installed CLI don't match. Update both to the same release, then click Reconnect."
   if (state.status === "unpaired")
-    return "Not paired yet. Run the install command from the setup page, or enter a pairing code under Advanced; until then no agent can use this browser."
+    return "Not paired yet. Run `brs install` or `brs pair` and enter the code under Advanced; until then no agent can use this browser."
   if (state.status === "untrusted" && remote)
     return `The relay at ${remote} didn't pair with this browser, so it was refused. Run \`brs pair\` there, then enter the code under Advanced.`
   if (state.status === "untrusted")
-    return state.unpacked
-      ? "The relay on this computer didn't pair with this browser, so it was refused. Run the install command again, or enter a code from `brs pair` under Advanced."
-      : "The relay on this computer didn't pair with this browser, so it was refused. Enter a new code from `brs pair` under Advanced, or update the CLI."
+    return state.unpacked || unpacked
+      ? "The relay on this computer didn't pair with this browser, so it was refused. Run `brs install` again, or enter a code from `brs pair` under Advanced."
+      : "The relay on this computer didn't pair with this browser, so it was refused. Enter a new code from `brs pair` under Advanced."
   if (remote) return `Waiting for the relay at ${remote}. It starts the first time an agent there uses the brs tools.`
   return "Waiting for an agent. The relay starts the first time an agent uses the brs tools."
 }

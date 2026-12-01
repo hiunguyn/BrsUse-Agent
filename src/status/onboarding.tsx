@@ -31,7 +31,7 @@ if (link !== undefined || /^#(code|ticket|pair)=/.test(location.hash))
   history.replaceState(null, "", location.pathname + location.search)
 
 const settingsUrl = () => chrome.runtime.getURL("settings.html")
-const AGENT_PROMPT = `Set up brs so you can use my Chrome: run ${installCommand}`
+const AGENT_PROMPT = `Set up brs so you can use my browser: run ${installCommand}`
 
 type Where = "here" | "remote"
 type How = "agent" | "manual"
@@ -141,7 +141,7 @@ function Onboarding() {
         connected() ? (
           <AgentDone relay={relay} pairedBy={pairedBy()} />
         ) : how === "agent" ? (
-          "OpenCode, Claude Code, Codex, Cursor or any agent that can run commands. It installs brs, adds it to itself and connects to this browser."
+          "Claude Code, Antigravity, Codex, OpenCode, Cursor or any agent that can run commands. It installs brs, configures it and connects to this browser."
         ) : (
           "Downloads brs, adds it to the agents it finds on this computer and connects to this browser."
         )
@@ -419,21 +419,13 @@ function AgentStep(props: {
           <Command text={installCommand} label="Copy command" />
         </Match>
         <Match when={kind() === "update-extension"}>
-          <Show
-            when={!unpacked()}
-            fallback={
-              <Note tone="warn">
-                <Rich text={unpackedReloadAdvice} />
-              </Note>
-            }
-          >
-            <Note tone="warn">
-              This extension is older than the brs CLI on this computer. Chrome updates it within a few hours; to update
-              now, open the extensions page, turn on Developer mode and click Update.
-            </Note>
+          <Note tone="warn">
+            <Rich text={unpackedReloadAdvice} />
+          </Note>
+          <Show when={!unpacked()}>
             <div class="actions">
               <Button variant="neutral" onClick={() => void chrome.tabs.create({ url: "chrome://extensions" })}>
-                Open the extensions page
+                Open extensions page
               </Button>
             </div>
           </Show>

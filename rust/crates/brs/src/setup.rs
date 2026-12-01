@@ -321,6 +321,14 @@ fn pair_in_browser(browser: &Browser, profile: &str, open: bool) -> anyhow::Resu
     Ok(false)
 }
 
+const EXTENSION_URL: &str = "https://github.com/hiunguyn/BrsUse-Agent/releases/latest";
+
+fn print_extension_steps() {
+    println!("Install the BrsUse Agent extension:");
+    println!("  1. Download brs-extension.zip from {EXTENSION_URL} (or use dist/ if built locally).");
+    println!("  2. Open chrome://extensions, enable Developer mode, and drag brs-extension.zip onto the page (or unzip and click Load unpacked).");
+}
+
 pub fn connect_extension(open: bool, wait: bool, timeout: Duration) -> anyhow::Result<i32> {
     relay::ensure()?;
     let initial = extension_status(false);
@@ -357,10 +365,13 @@ pub fn connect_extension(open: bool, wait: bool, timeout: Duration) -> anyhow::R
         offered = true;
     }
     if !offered {
-        println!("Load the brs extension (`dist/`) in your browser: open chrome://extensions, turn on Developer mode, and click Load unpacked.");
+        print_extension_steps();
     }
     if !std::io::stdout().is_terminal() {
-        println!("Agent: ask the user to {}. Then call the brs status tool to check the connection.", if offered { "finish connecting brs in their browser" } else { "load the unpacked brs extension (`dist/`) in their browser" });
+        println!(
+            "Agent: ask the user to {}. Then call the brs status tool to check the connection.",
+            if offered { "finish connecting brs in their browser" } else { "install and load the BrsUse Agent extension (`brs-extension.zip` from GitHub Releases, or `dist/`) in their browser" }
+        );
     }
     if !wait || ssh || !display {
         return Ok(0);
@@ -465,8 +476,8 @@ pub fn pair(args: &[String]) -> anyhow::Result<i32> {
 }
 
 pub fn extension() -> i32 {
-    println!("Load the brs extension (`dist/`) in your Chrome-family browser: open chrome://extensions, enable Developer mode, and click Load unpacked.");
-    println!("Then run `brs install` (or `brs pair`) to connect it.");
+    print_extension_steps();
+    println!("  3. Run `brs install` (or `brs pair`) to connect it.");
     0
 }
 

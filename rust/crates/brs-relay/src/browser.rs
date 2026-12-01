@@ -335,7 +335,7 @@ impl Relay {
             }
             "paired-offline" => Some("The paired browser isn't connected right now: open it (the profile with brs) and check that the extension is turned on. It reconnects by itself.".into()),
             _ => Some(
-                "No browser has connected to brs yet. Load the unpacked brs extension (`dist/`) in your browser (if it's already added, open that browser), then run `brs install` to pair it, or `brs pair` for a code to enter in the extension.".into()
+                "No browser has connected to brs yet. Install BrsUse Agent (`brs-extension.zip` from https://github.com/hiunguyn/BrsUse-Agent/releases/latest or `dist/` via chrome://extensions -> Developer mode), then run `brs install` or `brs pair` to connect it.".into()
             ),
         };
         let browsers: Vec<Value> = st

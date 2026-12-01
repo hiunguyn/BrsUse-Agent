@@ -103,13 +103,13 @@ pub fn advice(version: Option<i64>) -> String {
     let versions = format!("extension protocol {shown}, this relay speaks {speaks}");
     match skew(version) {
         Some("extension-newer") => format!(
-            "The brs extension is newer than this brs CLI ({versions}). Rebuild or update the brs CLI, then restart your agent."
+            "The BrsUse Agent extension is newer than this brs CLI ({versions}). Reinstall or rebuild the latest brs CLI, then restart your agent."
         ),
         Some(_) => format!(
-            "The brs extension is older than this brs CLI ({versions}). Rebuild `dist/` and reload brs on your browser's extensions page (↻)."
+            "The BrsUse Agent extension is older than this brs CLI ({versions}). Replace it with the latest `brs-extension.zip` (or rebuild `dist/`) and reload the extension on chrome://extensions (↻)."
         ),
         None => format!(
-            "The brs extension and this brs CLI don't speak the same protocol ({versions}). Run `brs install` again and reload the extension."
+            "The BrsUse Agent extension and this brs CLI don't speak the same protocol ({versions}). Update both to the same release, reload the extension, and run `brs install` again."
         ),
     }
 }

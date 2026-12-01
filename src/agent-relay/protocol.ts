@@ -37,7 +37,8 @@ export const extensionCapabilityTabWindows = "tab-windows"
 /** The extension can hold a tab past its own idle cleanup (`tabs.keepOpen`, `keepOpen` on `tabs.create`). */
 export const extensionCapabilityKeepOpen = "keep-open"
 export const unpackedExtensionId = "jhdbehmcjpgkgppfipkofmbpoobehgfc"
-export const unpackedReloadAdvice = "Reload brs on your browser's extensions page (↻)."
+export const unpackedReloadAdvice =
+  "This extension is older than the brs CLI. Replace it with the latest `brs-extension.zip` (or rebuild `dist/`), then reload BrsUse Agent on `chrome://extensions` (↻)."
 // A close reason, not an RPC. Older workers just see extension-older; newer workers verify the build locally.
 export const checkoutReloadPrefix = "Extension protocol incompatible: extension-older; reload "
 
